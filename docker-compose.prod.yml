@@ -1,0 +1,96 @@
+version: '3.9'
+
+services:
+  # ─── PostgreSQL ─────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       kasirku
+      POSTGRES_USER:     kasirku
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks: [kasirku]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kasirku"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Redis ──────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    networks: [kasirku]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ─── Migrate (runs once on deploy) ──────────────────────────────────────────
+  migrate:
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER}/kasirku-api:latest
+    command: node /workspace/database/migrate.js up
+    env_file: .env.prod
+    environment:
+      DATABASE_URL: postgres://kasirku:${POSTGRES_PASSWORD}@postgres:5432/kasirku
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [kasirku]
+    restart: 'no'
+
+  # ─── API ────────────────────────────────────────────────────────────────────
+  api:
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER}/kasirku-api:latest
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      DATABASE_URL: postgres://kasirku:${POSTGRES_PASSWORD}@postgres:5432/kasirku
+      REDIS_URL:    redis://:${REDIS_PASSWORD}@redis:6379
+      NODE_ENV:     production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [kasirku]
+    expose:
+      - "4000"
+
+  # ─── Web (nginx serving built React) ────────────────────────────────────────
+  web:
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER}/kasirku-web:latest
+    restart: unless-stopped
+    networks: [kasirku]
+    expose:
+      - "80"
+
+  # ─── Caddy reverse proxy ─────────────────────────────────────────────────────
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api, web]
+    networks: [kasirku]
+
+volumes:
+  pg_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  kasirku:
+    driver: bridge

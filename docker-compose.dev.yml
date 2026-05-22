@@ -1,0 +1,120 @@
+version: '3.9'
+
+# ─── Jalankan semua sekaligus ────────────────────────────────────────────────
+# docker-compose -f docker-compose.dev.yml up --build
+#
+# Buka browser : http://localhost:5173
+# API health   : http://localhost:4000/health
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── PostgreSQL ───────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: kasirku_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     kasirku
+      POSTGRES_PASSWORD: kasirku123
+      POSTGRES_DB:       kasirku
+    ports:
+      - "5432:5432"
+    volumes:
+      - kasirku_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kasirku -d kasirku"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Redis ─────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: kasirku_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - kasirku_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Migrate — jalan sekali saat startup, lalu keluar ─────────────────────────
+  migrate:
+    image: node:20-alpine
+    container_name: kasirku_migrate
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - root_nm:/workspace/node_modules
+      - migrate_nm:/workspace/server/node_modules
+    environment:
+      DATABASE_URL: postgresql://kasirku:kasirku123@postgres:5432/kasirku
+    command: >
+      sh -c "
+        npm install --silent 2>/dev/null;
+        node database/migrate.js
+      "
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── API — Express + nodemon (hot reload) ──────────────────────────────────────
+  api:
+    image: node:20-alpine
+    container_name: kasirku_api
+    restart: unless-stopped
+    working_dir: /workspace/server
+    volumes:
+      - .:/workspace
+      - root_nm:/workspace/node_modules
+      - api_nm:/workspace/server/node_modules
+    environment:
+      NODE_ENV:            development
+      PORT:                4000
+      APP_URL:             http://localhost:5173
+      DATABASE_URL:        postgresql://kasirku:kasirku123@postgres:5432/kasirku
+      REDIS_URL:           redis://redis:6379
+      JWT_ACCESS_SECRET:   kasirku_dev_access_secret_32chars_xxxx
+      JWT_REFRESH_SECRET:  kasirku_dev_refresh_secret_32chars_yyyy
+      JWT_ACCESS_EXPIRES:  15m
+      JWT_REFRESH_EXPIRES: 30d
+    ports:
+      - "4000:4000"
+    command: sh -c "npm install --silent && npm run dev"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  # ── Web — Vite dev server (hot reload) ────────────────────────────────────────
+  web:
+    image: node:20-alpine
+    container_name: kasirku_web
+    restart: unless-stopped
+    working_dir: /workspace/apps/web
+    volumes:
+      - .:/workspace
+      - root_nm:/workspace/node_modules
+      - web_nm:/workspace/apps/web/node_modules
+    environment:
+      VITE_API_URL:      /v1
+      VITE_PROXY_TARGET: http://api:4000
+    ports:
+      - "5173:5173"
+    command: sh -c "npm install --silent && npx vite --host 0.0.0.0"
+    depends_on:
+      - api
+
+volumes:
+  kasirku_pgdata:
+  kasirku_redisdata:
+  root_nm:
+  migrate_nm:
+  api_nm:
+  web_nm:

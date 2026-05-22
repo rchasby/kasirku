@@ -1,0 +1,33 @@
+# Replace kasirku.id with your actual domain
+kasirku.id {
+  # API
+  handle /v1/* {
+    reverse_proxy api:4000
+  }
+
+  # Public mini-website per tenant (SSR, SEO-friendly)
+  handle /u/* {
+    reverse_proxy api:4000
+  }
+
+  # Web SPA
+  handle {
+    reverse_proxy web:80
+  }
+
+  # Enable HTTPS automatically via Let's Encrypt
+  tls {
+    protocols tls1.2 tls1.3
+  }
+
+  # Security headers
+  header {
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    Referrer-Policy strict-origin-when-cross-origin
+    -Server
+  }
+
+  # Compress responses
+  encode gzip
+}
