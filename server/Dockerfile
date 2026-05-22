@@ -15,5 +15,7 @@ COPY database/ ./database/
 WORKDIR /workspace/server
 ENV NODE_ENV=production
 
+RUN mkdir -p /workspace/server/logs
+
 EXPOSE 4000
 CMD ["node", "src/server.js"]
