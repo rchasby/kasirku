@@ -27,7 +27,8 @@ const schema = Joi.object({
 const { error, value } = schema.validate(process.env);
 
 if (error) {
-  throw new Error(`Environment validation failed: ${error.message}`);
+  process.stderr.write(`\n[FATAL] Environment validation failed:\n${error.message}\n\n`);
+  process.exit(1);
 }
 
 module.exports = value;
