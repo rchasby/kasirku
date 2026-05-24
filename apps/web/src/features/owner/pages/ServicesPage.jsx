@@ -24,7 +24,7 @@ function ServiceModal({ service, onClose, onSaved }) {
       pricing_type:     service.pricing_type,
       base_price:       service.base_price,
       unit_label:       service.unit_label ?? '',
-      duration_minutes: service.duration_minutes ?? '',
+      duration_minutes: service.duration_minutes ? Math.round(service.duration_minutes / 1440) : '',
       description:      service.description ?? '',
     } : { pricing_type: 'per_kg' },
   });
@@ -37,7 +37,7 @@ function ServiceModal({ service, onClose, onSaved }) {
       const payload = {
         ...data,
         base_price:       Number(data.base_price),
-        duration_minutes: data.duration_minutes ? Number(data.duration_minutes) : null,
+        duration_minutes: data.duration_minutes ? Math.round(Number(data.duration_minutes) * 1440) : null,
         unit_label:       showUnit ? (data.unit_label || null) : null,
       };
       if (isEdit) {
@@ -77,9 +77,9 @@ function ServiceModal({ service, onClose, onSaved }) {
             )}
           </div>
 
-          <Input label="Estimasi (menit)" type="number" min="1" placeholder="1440"
-            helper="Opsional — estimasi waktu pengerjaan"
-            error={errors.duration_minutes?.message} {...register('duration_minutes')} />
+          <Input label="Estimasi (hari)" type="number" min="1" max="90" placeholder="2"
+            helper="Opsional — estimasi lama pengerjaan"
+            error={errors.duration_minutes?.message} {...register('duration_minutes', { valueAsNumber: true })} />
 
           <Input label="Deskripsi" placeholder="Keterangan singkat (opsional)"
             error={errors.description?.message} {...register('description')} />
@@ -163,7 +163,7 @@ export default function ServicesPage() {
                 <p className="text-xs text-gray-500 mt-0.5">
                   {PRICING_TYPE_LABEL[svc.pricing_type]} · {formatRupiah(svc.base_price)}
                   {svc.unit_label && ` / ${svc.unit_label}`}
-                  {svc.duration_minutes && ` · ~${svc.duration_minutes} mnt`}
+                  {svc.duration_minutes && ` · ~${Math.round(svc.duration_minutes / 1440)} hari`}
                 </p>
               </div>
 
