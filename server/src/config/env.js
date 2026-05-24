@@ -10,6 +10,7 @@ const schema = Joi.object({
   JWT_ACCESS_EXPIRES:    Joi.string().default('15m'),
   JWT_REFRESH_EXPIRES:   Joi.string().default('30d'),
   FONNTE_API_KEY:        Joi.string().optional().allow(''),
+  ADMIN_PHONE:           Joi.string().optional().allow(''),
   MIDTRANS_SERVER_KEY:   Joi.string().optional().allow(''),
   MIDTRANS_CLIENT_KEY:   Joi.string().optional().allow(''),
   MIDTRANS_IS_PRODUCTION:Joi.boolean().default(false),

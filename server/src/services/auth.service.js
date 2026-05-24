@@ -10,6 +10,7 @@ const { generateSlug }   = require('../utils/generateSlug');
 const { AppError }       = require('../middleware/errorHandler');
 const MODULE_REGISTRY    = require('../modules/index');
 const ModuleTypeModel    = require('../models/moduleType.model');
+const { sendWhatsApp }   = require('../utils/fonnte');
 
 const ACCESS_SECRET  = process.env.JWT_ACCESS_SECRET;
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
@@ -102,6 +103,16 @@ async function register({ name, slug: rawSlug, module_type, phone, password }) {
        WHERE t.id = $1`,
       [tenant.id]
     );
+
+    const adminPhone = process.env.ADMIN_PHONE;
+    if (adminPhone) {
+      const msg = `🎉 *Tenant Baru KasirKu!*\n\n` +
+        `Nama: ${name}\n` +
+        `Tipe: ${dbModuleType.label ?? module_type}\n` +
+        `Owner: ${phone}\n` +
+        `Waktu: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB`;
+      sendWhatsApp(adminPhone, msg).catch(() => {});
+    }
 
     return { user: sanitize(user), tenant: enrichedTenant ?? tenant, accessToken, refreshToken };
   } catch (err) {

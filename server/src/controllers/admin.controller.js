@@ -18,7 +18,8 @@ async function getStats(req, res, next) {
         COUNT(*) FILTER (WHERE status = 'trial')         AS trial_tenants,
         COUNT(*) FILTER (WHERE status = 'suspended')     AS suspended_tenants,
         COUNT(*) FILTER (WHERE status = 'expired')       AS expired_tenants,
-        COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days') AS new_this_month
+        COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days') AS new_this_month,
+        COUNT(*) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW())) AS new_today
       FROM tenants
     `);
 
@@ -50,6 +51,7 @@ async function getStats(req, res, next) {
           suspended: parseInt(s.suspended_tenants, 10),
           expired:   parseInt(s.expired_tenants, 10),
           new_this_month: parseInt(s.new_this_month, 10),
+          new_today:      parseInt(s.new_today, 10),
         },
         revenue: {
           mrr:             parseInt(rev.mrr, 10),
